@@ -1,6 +1,7 @@
 package org.owasp.webgoat.lessons;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -84,7 +85,7 @@ public class BlindStringSqlInjection extends LessonAdapter
 	    Element b = ECSFactory.makeButton("Go!");
 	    ec.addElement(b);
 
-	    String query = "SELECT * FROM user_data WHERE userid = " + accountNumber;
+	    String query = "SELECT * FROM user_data WHERE userid = ?";
 	    String answer_query;
 //	    if (runningOnWindows())
 //	    {
@@ -109,9 +110,20 @@ public class BlindStringSqlInjection extends LessonAdapter
 		} else
 		{
 
-		    Statement statement = connection.createStatement(
+		    PreparedStatement statement = connection.prepareStatement(query,
 			    ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-		    ResultSet results = statement.executeQuery(query);
+		    // Bind the user-supplied account number as a typed parameter so that
+		    // it is treated strictly as data, never as part of the SQL command.
+		    // We attempt to parse as an integer (userid is numeric in user_data);
+		    // if the input is not a valid integer the query simply returns no rows.
+		    try {
+			statement.setInt(1, Integer.parseInt(accountNumber.trim()));
+		    } catch (NumberFormatException nfe) {
+			// Force the query to match no rows for non-numeric input rather
+			// than risk a driver-side conversion surprise.
+			statement.setInt(1, Integer.MIN_VALUE);
+		    }
+		    ResultSet results = statement.executeQuery();
 
 		    if ((results != null) && (results.first() == true))
 		    {
