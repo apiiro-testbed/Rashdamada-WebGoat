@@ -88,18 +88,66 @@ function ajaxFunction(userId)
       }
     }
     xmlHttp.onreadystatechange=function()
-      {      
+      {
       var result = xmlHttp.responseText;
 
       if(xmlHttp.readyState==4)
         {
         	//We need to do this because IE is buggy
         	var newdiv = document.createElement("div");
-        	newdiv.innerHTML = result;
+        	// Fix for XSS (CWE-79): the server response is influenced by user input
+        	// (the userID parameter), so it must not be assigned directly to
+        	// innerHTML. Parse the response as HTML, strip any executable content
+        	// (script tags, event-handler attributes, javascript: URLs), and then
+        	// adopt the sanitized nodes into the document.
+        	appendSanitizedHtml(newdiv, result);
         	var container = document.getElementById("hiddenEmployeeRecords");
-        	container.appendChild(newdiv);     
+        	container.appendChild(newdiv);
         }
       }
-    xmlHttp.open("GET","lessons/Ajax/clientSideFiltering.jsp?userId=" + userId,true);
+    xmlHttp.open("GET","lessons/Ajax/clientSideFiltering.jsp?userId=" + encodeURIComponent(userId),true);
     xmlHttp.send(null);
   }
+
+// Safely parses an HTML fragment and appends the resulting nodes to `target`,
+// removing any <script> elements, inline event-handler attributes (on*) and
+// javascript: URLs that could otherwise execute attacker-controlled code when
+// inserted via innerHTML.
+function appendSanitizedHtml(target, html) {
+    if (html == null) { return; }
+    var parser = new DOMParser();
+    var doc = parser.parseFromString(String(html), "text/html");
+
+    // Walk every element in the parsed document and remove anything that
+    // could execute script. We do this before adopting the nodes so no
+    // event handler can fire while the tree is being moved.
+    var elements = doc.body.querySelectorAll("*");
+    for (var i = 0; i < elements.length; i++) {
+        var el = elements[i];
+        var tag = (el.tagName || "").toUpperCase();
+        if (tag === "SCRIPT" || tag === "IFRAME" || tag === "OBJECT" ||
+            tag === "EMBED" || tag === "LINK" || tag === "META" ||
+            tag === "STYLE" || tag === "BASE") {
+            el.parentNode && el.parentNode.removeChild(el);
+            continue;
+        }
+        // Strip dangerous attributes (event handlers and javascript: URLs).
+        var attrs = el.attributes;
+        for (var j = attrs.length - 1; j >= 0; j--) {
+            var attr = attrs[j];
+            var name = attr.name.toLowerCase();
+            var value = (attr.value || "").replace(/\s+/g, "").toLowerCase();
+            if (name.indexOf("on") === 0 ||
+                ((name === "href" || name === "src" || name === "xlink:href" ||
+                  name === "action" || name === "formaction") &&
+                 value.indexOf("javascript:") === 0)) {
+                el.removeAttribute(attr.name);
+            }
+        }
+    }
+
+    // Move the sanitized children into the target node.
+    while (doc.body.firstChild) {
+        target.appendChild(doc.body.firstChild);
+    }
+}
