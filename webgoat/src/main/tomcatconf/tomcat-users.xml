@@ -4,8 +4,8 @@
 	<role rolename="webgoat_admin"/>
 	<role rolename="webgoat_user"/>
 	<role rolename="tomcat"/>
-	<user password="webgoat" roles="webgoat_admin" username="webgoat"/>
-	<user password="basic" roles="webgoat_user,webgoat_basic" username="basic"/>
-	<user password="tomcat" roles="tomcat" username="tomcat"/>
-	<user password="guest" roles="webgoat_user" username="guest"/>
+	<user password="${WEBGOAT_ADMIN_PASSWORD}" roles="webgoat_admin" username="webgoat"/>
+	<user password="${WEBGOAT_BASIC_PASSWORD}" roles="webgoat_user,webgoat_basic" username="basic"/>
+	<user password="${WEBGOAT_TOMCAT_PASSWORD}" roles="tomcat" username="tomcat"/>
+	<user password="${WEBGOAT_GUEST_PASSWORD}" roles="webgoat_user" username="guest"/>
 </tomcat-users>
