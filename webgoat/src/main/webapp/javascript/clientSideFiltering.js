@@ -88,16 +88,50 @@ function ajaxFunction(userId)
       }
     }
     xmlHttp.onreadystatechange=function()
-      {      
-      var result = xmlHttp.responseText;
-
+      {
       if(xmlHttp.readyState==4)
         {
+        	var result = xmlHttp.responseText;
         	//We need to do this because IE is buggy
         	var newdiv = document.createElement("div");
-        	newdiv.innerHTML = result;
+        	// Avoid assigning the raw AJAX response to innerHTML, which would
+        	// allow reflected Cross-Site Scripting (CWE-79) if the server echoes
+        	// untrusted input back to the client. Instead, parse the response
+        	// in an inert document and rebuild the expected <table>/<tr>/<td>
+        	// structure using safe DOM APIs and textContent, so any HTML/script
+        	// markup in the response is rendered as inert text.
+        	var parser = new DOMParser();
+        	var parsedDoc = parser.parseFromString(result, "text/html");
+        	var srcTable = parsedDoc.querySelector("table");
+        	if (srcTable) {
+        		var safeTable = document.createElement("table");
+        		var srcRows = srcTable.querySelectorAll("tr");
+        		for (var r = 0; r < srcRows.length; r++) {
+        			var srcRow = srcRows[r];
+        			var safeRow = document.createElement("tr");
+        			// Only preserve the row id if it matches a safe identifier
+        			// pattern; the id is later used with getElementById and
+        			// copied into another element via innerHTML, so it must not
+        			// carry attribute-injection payloads.
+        			var srcId = srcRow.getAttribute("id");
+        			if (srcId && /^[A-Za-z0-9_-]+$/.test(srcId)) {
+        				safeRow.id = srcId;
+        			}
+        			var srcCells = srcRow.querySelectorAll("td");
+        			for (var c = 0; c < srcCells.length; c++) {
+        				var safeCell = document.createElement("td");
+        				safeCell.textContent = srcCells[c].textContent;
+        				safeRow.appendChild(safeCell);
+        			}
+        			safeTable.appendChild(safeRow);
+        		}
+        		newdiv.appendChild(safeTable);
+        	} else {
+        		// Unexpected response shape (e.g. "No Results") — render as text.
+        		newdiv.textContent = parsedDoc.body ? parsedDoc.body.textContent : result;
+        	}
         	var container = document.getElementById("hiddenEmployeeRecords");
-        	container.appendChild(newdiv);     
+        	container.appendChild(newdiv);
         }
       }
     xmlHttp.open("GET","lessons/Ajax/clientSideFiltering.jsp?userId=" + userId,true);
