@@ -1,9 +1,9 @@
 package org.owasp.webgoat.lessons;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -84,7 +84,7 @@ public class BlindStringSqlInjection extends LessonAdapter
 	    Element b = ECSFactory.makeButton("Go!");
 	    ec.addElement(b);
 
-	    String query = "SELECT * FROM user_data WHERE userid = " + accountNumber;
+	    String query = "SELECT * FROM user_data WHERE userid = ?";
 	    String answer_query;
 //	    if (runningOnWindows())
 //	    {
@@ -92,14 +92,15 @@ public class BlindStringSqlInjection extends LessonAdapter
 //			+ TARGET_CC_NUM;
 //	    } else
 //	    {
-		answer_query = "SELECT name FROM pins WHERE cc_number = '" + TARGET_CC_NUM +"'";
+		answer_query = "SELECT name FROM pins WHERE cc_number = ?";
 //	    }
 
 	    try
 	    {
-		Statement answer_statement = connection.createStatement(
+		PreparedStatement answer_statement = connection.prepareStatement(answer_query,
 			ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-		ResultSet answer_results = answer_statement.executeQuery(answer_query);
+		answer_statement.setString(1, TARGET_CC_NUM);
+		ResultSet answer_results = answer_statement.executeQuery();
 		answer_results.first();
 		System.out.println("Account: " + accountNumber );
 		System.out.println("Answer : " + answer_results.getString(1));
@@ -108,15 +109,25 @@ public class BlindStringSqlInjection extends LessonAdapter
 		    makeSuccess(s);
 		} else
 		{
-
-		    Statement statement = connection.createStatement(
-			    ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-		    ResultSet results = statement.executeQuery(query);
-
-		    if ((results != null) && (results.first() == true))
+		    // Bind the user-supplied account number as a parameter to prevent SQL injection.
+		    // Non-numeric inputs are treated as invalid (consistent with the original
+		    // "Invalid account number" branch) rather than being concatenated into the query.
+		    try
 		    {
-			ec.addElement(new P().addElement("Account number is valid"));
-		    } else
+			PreparedStatement statement = connection.prepareStatement(query,
+				ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+			statement.setInt(1, Integer.parseInt(accountNumber));
+			ResultSet results = statement.executeQuery();
+
+			if ((results != null) && (results.first() == true))
+			{
+			    ec.addElement(new P().addElement("Account number is valid"));
+			} else
+			{
+			    ec.addElement(new P().addElement("Invalid account number"));
+			}
+		    }
+		    catch (NumberFormatException nfe)
 		    {
 			ec.addElement(new P().addElement("Invalid account number"));
 		    }
