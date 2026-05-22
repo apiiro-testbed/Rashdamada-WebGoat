@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Passwords are resolved at runtime via Tomcat's property substitution
+	(${...} syntax). Configure them by either:
+	  * setting system properties (e.g. -Dwebgoat.admin.password=...)
+	  * exporting environment variables and enabling the environment property
+		source (set system property
+		org.apache.tomcat.util.digester.PROPERTY_SOURCE=org.apache.tomcat.util.digester.EnvironmentPropertySource)
+	Never commit real credentials to this file.
+-->
 <tomcat-users>
 	<role rolename="webgoat_basic"/>
 	<role rolename="webgoat_admin"/>
 	<role rolename="webgoat_user"/>
 	<role rolename="tomcat"/>
-	<user password="webgoat" roles="webgoat_admin" username="webgoat"/>
-	<user password="basic" roles="webgoat_user,webgoat_basic" username="basic"/>
-	<user password="tomcat" roles="tomcat" username="tomcat"/>
-	<user password="guest" roles="webgoat_user" username="guest"/>
+	<user password="${webgoat.admin.password}" roles="webgoat_admin" username="webgoat"/>
+	<user password="${webgoat.basic.password}" roles="webgoat_user,webgoat_basic" username="basic"/>
+	<user password="${webgoat.tomcat.password}" roles="tomcat" username="tomcat"/>
+	<user password="${webgoat.guest.password}" roles="webgoat_user" username="guest"/>
 </tomcat-users>
