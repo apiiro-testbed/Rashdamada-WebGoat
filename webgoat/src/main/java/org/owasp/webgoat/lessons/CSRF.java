@@ -303,7 +303,7 @@ public class CSRF extends LessonAdapter
 				t.addElement(row2);
 
 				TR row3 = new TR(new TD(new StringElement("Posted By:")));
-				row3.addElement(new TD(new StringElement(results.getString(USER_COL))));
+				row3.addElement(new TD(new StringElement(HtmlEncoder.encode(results.getString(USER_COL)))));
 				t.addElement(row3);
 
 				ec.addElement(t);
