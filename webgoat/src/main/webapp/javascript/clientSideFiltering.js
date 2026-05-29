@@ -1,5 +1,55 @@
 var dataFetched = false;
 
+/**
+ * Sanitize an HTML string by removing executable content before it is
+ * inserted into the DOM via innerHTML. This neutralizes reflected XSS
+ * payloads (script tags, inline event handlers, and javascript: URIs)
+ * that may be returned by the server.
+ */
+function sanitizeHtml(html) {
+    if (html == null) {
+        return "";
+    }
+    var parser;
+    try {
+        parser = new DOMParser();
+    } catch (e) {
+        // Older browsers without DOMParser: fall back to text-only output.
+        var fallback = document.createElement("div");
+        fallback.appendChild(document.createTextNode(String(html)));
+        return fallback.innerHTML;
+    }
+    var doc = parser.parseFromString(String(html), "text/html");
+
+    // Strip elements that can execute scripts.
+    var dangerousSelectors = "script, iframe, object, embed, link, meta, base, style";
+    var dangerous = doc.querySelectorAll(dangerousSelectors);
+    for (var i = 0; i < dangerous.length; i++) {
+        dangerous[i].parentNode.removeChild(dangerous[i]);
+    }
+
+    // Strip inline event handler attributes and javascript:/data: URIs.
+    var all = doc.body.querySelectorAll("*");
+    for (var j = 0; j < all.length; j++) {
+        var attrs = all[j].attributes;
+        for (var k = attrs.length - 1; k >= 0; k--) {
+            var name = attrs[k].name;
+            var value = attrs[k].value || "";
+            var lowerName = name.toLowerCase();
+            var lowerValue = value.replace(/[\s\u0000-\u001f]+/g, "").toLowerCase();
+            if (lowerName.indexOf("on") === 0 ||
+                lowerValue.indexOf("javascript:") === 0 ||
+                lowerValue.indexOf("vbscript:") === 0 ||
+                (lowerName === "src" && lowerValue.indexOf("data:") === 0) ||
+                (lowerName === "href" && lowerValue.indexOf("data:") === 0)) {
+                all[j].removeAttribute(name);
+            }
+        }
+    }
+
+    return doc.body.innerHTML;
+}
+
 function selectUser(){
 
 		var newEmployeeID = document.getElementById("UserSelect").options[document.getElementById("UserSelect").selectedIndex].value;
@@ -88,16 +138,18 @@ function ajaxFunction(userId)
       }
     }
     xmlHttp.onreadystatechange=function()
-      {      
+      {
       var result = xmlHttp.responseText;
 
       if(xmlHttp.readyState==4)
         {
         	//We need to do this because IE is buggy
         	var newdiv = document.createElement("div");
-        	newdiv.innerHTML = result;
+        	// Sanitize the server response before assigning to innerHTML to
+        	// prevent reflected/stored XSS via the userID parameter (CWE-79).
+        	newdiv.innerHTML = sanitizeHtml(result);
         	var container = document.getElementById("hiddenEmployeeRecords");
-        	container.appendChild(newdiv);     
+        	container.appendChild(newdiv);
         }
       }
     xmlHttp.open("GET","lessons/Ajax/clientSideFiltering.jsp?userId=" + userId,true);
