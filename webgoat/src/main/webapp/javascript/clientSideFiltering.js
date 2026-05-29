@@ -88,18 +88,99 @@ function ajaxFunction(userId)
       }
     }
     xmlHttp.onreadystatechange=function()
-      {      
+      {
       var result = xmlHttp.responseText;
 
       if(xmlHttp.readyState==4)
         {
         	//We need to do this because IE is buggy
         	var newdiv = document.createElement("div");
-        	newdiv.innerHTML = result;
+        	// Sanitize the server response before injecting it into the DOM to
+        	// prevent stored/reflected Cross-Site Scripting (XSS) attacks.
+        	// The AJAX response is treated as untrusted input because the
+        	// requesting `userId` is user-controlled and could influence the
+        	// markup returned by the server.
+        	newdiv.innerHTML = sanitizeAjaxResponseHtml(result);
         	var container = document.getElementById("hiddenEmployeeRecords");
-        	container.appendChild(newdiv);     
+        	container.appendChild(newdiv);
         }
       }
-    xmlHttp.open("GET","lessons/Ajax/clientSideFiltering.jsp?userId=" + userId,true);
+    xmlHttp.open("GET","lessons/Ajax/clientSideFiltering.jsp?userId=" + encodeURIComponent(userId),true);
     xmlHttp.send(null);
   }
+
+/**
+ * Sanitizes an HTML string by parsing it inside an inert document (so no
+ * scripts run, no images are fetched, no event handlers fire), removing
+ * elements and attributes that can execute JavaScript, and returning the
+ * resulting safe HTML string.
+ *
+ * This is a minimal, dependency-free sanitizer suitable for the employee
+ * table fragment returned by `/lessons/Ajax/clientSideFiltering.jsp`. If
+ * the wider application introduces a richer use case, prefer a vetted
+ * library such as DOMPurify.
+ */
+function sanitizeAjaxResponseHtml(html) {
+    if (html == null) {
+        return "";
+    }
+    if (typeof DOMParser === "undefined") {
+        // Defensive fallback for legacy browsers without DOMParser:
+        // refuse to render arbitrary HTML and escape it instead.
+        var fallback = document.createElement("div");
+        fallback.appendChild(document.createTextNode(String(html)));
+        return fallback.innerHTML;
+    }
+
+    var parsed = new DOMParser().parseFromString(
+        "<!DOCTYPE html><html><body><div id=\"__sanitize_root\">" + html + "</div></body></html>",
+        "text/html"
+    );
+    var root = parsed.getElementById("__sanitize_root");
+    if (!root) {
+        return "";
+    }
+
+    var dangerousTags = [
+        "script", "style", "iframe", "object", "embed",
+        "link", "meta", "base", "form", "svg", "math"
+    ];
+    for (var t = 0; t < dangerousTags.length; t++) {
+        var matches = root.getElementsByTagName(dangerousTags[t]);
+        // getElementsByTagName returns a live collection; iterate backwards
+        // so removal doesn't skip siblings.
+        for (var i = matches.length - 1; i >= 0; i--) {
+            if (matches[i].parentNode) {
+                matches[i].parentNode.removeChild(matches[i]);
+            }
+        }
+    }
+
+    var all = root.getElementsByTagName("*");
+    for (var k = 0; k < all.length; k++) {
+        var el = all[k];
+        var attrs = el.attributes;
+        for (var a = attrs.length - 1; a >= 0; a--) {
+            var attrName = attrs[a].name;
+            var attrValue = attrs[a].value || "";
+            var lname = attrName.toLowerCase();
+            // Strip inline event handlers (onclick, onerror, onmouseover, ...).
+            if (lname.indexOf("on") === 0) {
+                el.removeAttribute(attrName);
+                continue;
+            }
+            // Strip URL attributes that point at scriptable schemes.
+            if (lname === "href" || lname === "src" || lname === "xlink:href" ||
+                lname === "action" || lname === "formaction" || lname === "background") {
+                var normalized = attrValue.replace(/[\s\u0000-\u001F]+/g, "").toLowerCase();
+                if (normalized.indexOf("javascript:") === 0 ||
+                    normalized.indexOf("vbscript:") === 0 ||
+                    normalized.indexOf("data:text/html") === 0) {
+                    el.removeAttribute(attrName);
+                }
+            }
+        }
+    }
+
+    return root.innerHTML;
+}
