@@ -93,7 +93,10 @@ public class StoredXss extends LessonAdapter
 	{
 		try
 		{
-			String title = HtmlEncoder.encode(s.getParser().getRawParameter(TITLE, ""));
+			// Store the raw values; HTML encoding is applied at output time
+			// (see makeCurrent / makeList) to prevent Stored XSS without
+			// double-encoding the data that is rendered back to the user.
+			String title = s.getParser().getRawParameter(TITLE, "");
 			String message = s.getParser().getRawParameter(MESSAGE, "");
 
 			Connection connection = DatabaseUtilities.getConnection(s);
@@ -219,15 +222,21 @@ public class StoredXss extends LessonAdapter
 
 			if ((results != null) && results.first())
 			{
-				ec.addElement(new H1(WebGoatI18N.get("MessageContentsFor")+": " + results.getString(TITLE_COL)));
+				// HTML-encode all data sourced from the database before
+				// embedding it in the rendered page to mitigate Stored XSS
+				// (CWE-79). The raw value is retained for the lesson-success
+				// check below.
+				String titleData = results.getString(TITLE_COL);
+				String safeTitle = HtmlEncoder.encode(titleData);
+				ec.addElement(new H1(WebGoatI18N.get("MessageContentsFor")+": " + safeTitle));
 				Table t = new Table(0).setCellSpacing(0).setCellPadding(0).setBorder(0);
 				TR row1 = new TR(new TD(new B(new StringElement(WebGoatI18N.get("Title")+":"))));
-				row1.addElement(new TD(new StringElement(results.getString(TITLE_COL))));
+				row1.addElement(new TD(new StringElement(safeTitle)));
 				t.addElement(row1);
 
 				String messageData = results.getString(MESSAGE_COL);
 				TR row2 = new TR(new TD(new B(new StringElement(WebGoatI18N.get("Message")+":"))));
-				row2.addElement(new TD(new StringElement(messageData)));
+				row2.addElement(new TD(new StringElement(HtmlEncoder.encode(messageData))));
 				t.addElement(row2);
 
 				// Edited by Chuck Willis - added display of the user who posted the message, so
@@ -237,7 +246,7 @@ public class StoredXss extends LessonAdapter
 				// they can see that the message is attributed to that user
 
 				TR row3 = new TR(new TD(new StringElement(WebGoatI18N.get("PostedBy")+":")));
-				row3.addElement(new TD(new StringElement(results.getString(USER_COL))));
+				row3.addElement(new TD(new StringElement(HtmlEncoder.encode(results.getString(USER_COL)))));
 				t.addElement(row3);
 
 				ec.addElement(t);
@@ -337,7 +346,9 @@ public class StoredXss extends LessonAdapter
 
 				for (int i = 0; results.next(); i++)
 				{
-					A a = ECSFactory.makeLink(results.getString(TITLE_COL), NUMBER, results.getInt(NUM_COL));
+					// HTML-encode database-sourced link text to prevent
+					// Stored XSS (CWE-79).
+					A a = ECSFactory.makeLink(HtmlEncoder.encode(results.getString(TITLE_COL)), NUMBER, results.getInt(NUM_COL));
 					TD td = new TD().addElement(a);
 					TR tr = new TR().addElement(td);
 					t.addElement(tr);
