@@ -2,10 +2,10 @@
 package org.owasp.webgoat.lessons;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.ecs.Element;
@@ -95,15 +95,16 @@ public class DOS_Login extends LessonAdapter
 			// Check if the login is valid
 			Connection connection = DatabaseUtilities.getConnection(s);
 
-			String query = "SELECT * FROM user_system_data WHERE user_name = '" + username + "' and password = '"
-					+ password + "'";
+			String query = "SELECT * FROM user_system_data WHERE user_name = ? and password = ?";
 			ec.addElement(new StringElement(query));
 
 			try
 			{
-				Statement statement = connection.createStatement(ResultSet.TYPE_SCROLL_INSENSITIVE,
-																	ResultSet.CONCUR_READ_ONLY);
-				ResultSet results = statement.executeQuery(query);
+				PreparedStatement loginStatement = connection.prepareStatement(query,
+						ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+				loginStatement.setString(1, username);
+				loginStatement.setString(2, password);
+				ResultSet results = loginStatement.executeQuery();
 
 				if ((results != null) && (results.first() == true))
 				{
@@ -117,21 +118,27 @@ public class DOS_Login extends LessonAdapter
 						// Make sure this isn't data from an sql injected query.
 						if (results.getString(2).equals(username) && results.getString(3).equals(password))
 						{
-							String insertData1 = "INSERT INTO user_login VALUES ( '" + username + "', '"
-									+ s.getUserName() + "' )";
-							statement.executeUpdate(insertData1);
+							String insertData1 = "INSERT INTO user_login VALUES ( ?, ? )";
+							PreparedStatement insertStatement = connection.prepareStatement(insertData1);
+							insertStatement.setString(1, username);
+							insertStatement.setString(2, s.getUserName());
+							insertStatement.executeUpdate();
 						}
 						// check the total count of logins
-						query = "SELECT * FROM user_login WHERE webgoat_user = '" + s.getUserName() + "'";
-						results = statement.executeQuery(query);
+						query = "SELECT * FROM user_login WHERE webgoat_user = ?";
+						PreparedStatement countStatement = connection.prepareStatement(query,
+								ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+						countStatement.setString(1, s.getUserName());
+						results = countStatement.executeQuery();
 						results.last();
 						// If they get back more than one user they succeeded
 						if (results.getRow() >= 3)
 						{
 							makeSuccess(s);
-							String deleteData1 = "DELETE from user_login WHERE webgoat_user = '" + s.getUserName()
-									+ "'";
-							statement.executeUpdate(deleteData1);
+							String deleteData1 = "DELETE from user_login WHERE webgoat_user = ?";
+							PreparedStatement deleteStatement = connection.prepareStatement(deleteData1);
+							deleteStatement.setString(1, s.getUserName());
+							deleteStatement.executeUpdate();
 							return (new H1("Congratulations! Lesson Completed"));
 						}
 
@@ -142,8 +149,11 @@ public class DOS_Login extends LessonAdapter
 				{
 					ec.addElement(new H2("Login Failed"));
 					// check the total count of logins
-					query = "SELECT * FROM user_login WHERE webgoat_user = '" + s.getUserName() + "'";
-					results = statement.executeQuery(query);
+					query = "SELECT * FROM user_login WHERE webgoat_user = ?";
+					PreparedStatement failedCountStatement = connection.prepareStatement(query,
+							ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+					failedCountStatement.setString(1, s.getUserName());
+					results = failedCountStatement.executeQuery();
 					results.last();
 					ec.addElement(new H2("Successfull login count: " + results.getRow()));
 
