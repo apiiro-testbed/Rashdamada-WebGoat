@@ -1,6 +1,7 @@
 package org.owasp.webgoat.lessons;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -84,7 +85,7 @@ public class BlindNumericSqlInjection extends LessonAdapter
 	    Element b = ECSFactory.makeButton("Go!");
 	    ec.addElement(b);
 
-	    String query = "SELECT * FROM user_data WHERE userid = " + accountNumber;
+	    String query = "SELECT * FROM user_data WHERE userid = ?";
 	    String answer_query;
 //	    if (runningOnWindows())
 //	    {
@@ -109,9 +110,18 @@ public class BlindNumericSqlInjection extends LessonAdapter
 		} else
 		{
 
-		    Statement statement = connection.createStatement(
+		    PreparedStatement statement = connection.prepareStatement(query,
 			    ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-		    ResultSet results = statement.executeQuery(query);
+		    try
+		    {
+			statement.setInt(1, Integer.parseInt(accountNumber));
+		    }
+		    catch (NumberFormatException nfe)
+		    {
+			ec.addElement(new P().addElement("Invalid account number."));
+			return ec;
+		    }
+		    ResultSet results = statement.executeQuery();
 
 		    if ((results != null) && (results.first() == true))
 		    {
