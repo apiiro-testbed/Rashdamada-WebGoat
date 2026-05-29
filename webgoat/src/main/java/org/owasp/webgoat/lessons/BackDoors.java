@@ -22,6 +22,7 @@ import org.apache.ecs.html.TR;
 import org.apache.ecs.html.Table;
 import org.owasp.webgoat.session.DatabaseUtilities;
 import org.owasp.webgoat.session.WebSession;
+import org.owasp.webgoat.util.HtmlEncoder;
 
 
 /***************************************************************************************************
@@ -95,20 +96,20 @@ public class BackDoors extends SequentialLessonAdapter
 				t.addElement(tr);
 
 				tr = new TR();
-				tr.addElement(new TD(rs.getString("userid")));
-				tr.addElement(new TD(rs.getString("password")));
-				tr.addElement(new TD(rs.getString("ssn")));
-				tr.addElement(new TD(rs.getString("salary")));
-				tr.addElement(new TD(rs.getString("email")));
+				tr.addElement(new TD(safeEncode(rs.getString("userid"))));
+				tr.addElement(new TD(safeEncode(rs.getString("password"))));
+				tr.addElement(new TD(safeEncode(rs.getString("ssn"))));
+				tr.addElement(new TD(safeEncode(rs.getString("salary"))));
+				tr.addElement(new TD(safeEncode(rs.getString("email"))));
 				t.addElement(tr);
 				while (rs.next())
 				{
 					tr = new TR();
-					tr.addElement(new TD(rs.getString("userid")));
-					tr.addElement(new TD(rs.getString("password")));
-					tr.addElement(new TD(rs.getString("ssn")));
-					tr.addElement(new TD(rs.getString("salary")));
-					tr.addElement(new TD(rs.getString("email")));
+					tr.addElement(new TD(safeEncode(rs.getString("userid"))));
+					tr.addElement(new TD(safeEncode(rs.getString("password"))));
+					tr.addElement(new TD(safeEncode(rs.getString("ssn"))));
+					tr.addElement(new TD(safeEncode(rs.getString("salary"))));
+					tr.addElement(new TD(safeEncode(rs.getString("email"))));
 					t.addElement(tr);
 				}
 				ec.addElement(t);
@@ -118,6 +119,16 @@ public class BackDoors extends SequentialLessonAdapter
 			// TODO Auto-generated catch block
 			e.printStackTrace();
 		}
+	}
+
+	/**
+	 * Null-safe HTML encode used to defuse stored XSS when rendering DB columns
+	 * into the response. Untrusted database values must always be HTML-encoded
+	 * before being embedded in HTML output (CWE-79).
+	 */
+	private static String safeEncode(String value)
+	{
+		return value == null ? "" : HtmlEncoder.encode(value);
 	}
 
 	protected Element concept1(WebSession s) throws Exception
