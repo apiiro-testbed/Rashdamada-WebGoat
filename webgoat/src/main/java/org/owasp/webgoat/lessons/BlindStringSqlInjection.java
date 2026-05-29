@@ -1,9 +1,9 @@
 package org.owasp.webgoat.lessons;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -84,22 +84,15 @@ public class BlindStringSqlInjection extends LessonAdapter
 	    Element b = ECSFactory.makeButton("Go!");
 	    ec.addElement(b);
 
-	    String query = "SELECT * FROM user_data WHERE userid = " + accountNumber;
-	    String answer_query;
-//	    if (runningOnWindows())
-//	    {
-//		answer_query = "SELECT TOP 1 first_name FROM user_data WHERE userid = "
-//			+ TARGET_CC_NUM;
-//	    } else
-//	    {
-		answer_query = "SELECT name FROM pins WHERE cc_number = '" + TARGET_CC_NUM +"'";
-//	    }
+	    String query = "SELECT * FROM user_data WHERE userid = ?";
+	    String answer_query = "SELECT name FROM pins WHERE cc_number = ?";
 
 	    try
 	    {
-		Statement answer_statement = connection.createStatement(
+		PreparedStatement answer_statement = connection.prepareStatement(answer_query,
 			ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-		ResultSet answer_results = answer_statement.executeQuery(answer_query);
+		answer_statement.setString(1, TARGET_CC_NUM);
+		ResultSet answer_results = answer_statement.executeQuery();
 		answer_results.first();
 		System.out.println("Account: " + accountNumber );
 		System.out.println("Answer : " + answer_results.getString(1));
@@ -108,10 +101,24 @@ public class BlindStringSqlInjection extends LessonAdapter
 		    makeSuccess(s);
 		} else
 		{
+		    // userid is a numeric column; reject non-numeric input rather than
+		    // concatenating it into SQL. This neutralises the SQL injection sink
+		    // by ensuring the parameter is bound as an integer literal.
+		    int userId;
+		    try
+		    {
+			userId = Integer.parseInt(accountNumber.trim());
+		    }
+		    catch (NumberFormatException nfe)
+		    {
+			ec.addElement(new P().addElement("Invalid account number"));
+			return ec;
+		    }
 
-		    Statement statement = connection.createStatement(
+		    PreparedStatement statement = connection.prepareStatement(query,
 			    ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-		    ResultSet results = statement.executeQuery(query);
+		    statement.setInt(1, userId);
+		    ResultSet results = statement.executeQuery();
 
 		    if ((results != null) && (results.first() == true))
 		    {
@@ -125,11 +132,11 @@ public class BlindStringSqlInjection extends LessonAdapter
 	    catch (SQLException sqle)
 	    {
 		ec.addElement(new P().addElement("An error occurred, please try again."));
-		
+
 		// comment out two lines below
 		ec.addElement(new P().addElement(sqle.getMessage()));
 		sqle.printStackTrace();
-	    
+
 	    }
 	}
 	catch (Exception e)
