@@ -5,8 +5,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.List;
+import java.util.StringTokenizer;
 
 
 /***************************************************************************************************
@@ -103,8 +106,12 @@ public class Exec
 
 		try
 		{
-			// start the command
-			child = Runtime.getRuntime().exec(command);
+			// start the command using ProcessBuilder (the safe form recommended by
+			// the OWASP/CWE-77 remediation: each argument is passed verbatim to the
+			// OS execve() call, so the shell is never involved and metacharacters
+			// such as ';', '&', '|', backticks, etc. cannot be interpreted).
+			ProcessBuilder pb = new ProcessBuilder(command);
+			child = pb.start();
 
 			// get the streams in and out of the command
 			InputStream processIn = child.getInputStream();
@@ -260,7 +267,7 @@ public class Exec
 	 */
 	/**
 	 * Description of the Method
-	 * 
+	 *
 	 * @param command
 	 *            Description of the Parameter
 	 * @param input
@@ -285,8 +292,18 @@ public class Exec
 
 		try
 		{
-			// start the command
-			child = Runtime.getRuntime().exec(command);
+			// Tokenize the command string into argv entries (matching Runtime.exec(String)'s
+			// historical behavior) and start the process via ProcessBuilder so the OS shell
+			// is never invoked.  This prevents shell metacharacters like ';', '&', '|' or
+			// backticks in any single token from being interpreted by /bin/sh or cmd.exe.
+			StringTokenizer tokenizer = new StringTokenizer(command);
+			List<String> argv = new ArrayList<String>(tokenizer.countTokens());
+			while (tokenizer.hasMoreTokens())
+			{
+				argv.add(tokenizer.nextToken());
+			}
+			ProcessBuilder pb = new ProcessBuilder(argv);
+			child = pb.start();
 
 			// get the streams in and out of the command
 			InputStream processIn = child.getInputStream();
